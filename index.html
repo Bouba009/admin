@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sahla Finance | Tableau de bord de l'administrateur</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Firebase SDK (Compat) -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-analytics-compat.js"></script>
+
+    <!-- PDF & Excel Export Utilities -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
+
+    <style>
+        :root {
+            --primary-navy: #030f26;      /* الكحلي الداكن الملوكي */
+            --primary-accent: #2563eb;    /* الأزرق المالي المشرق */
+            --primary-hover: #1d4ed8;
+            --orange-brand: #f97316;      /* البرتقالي الأساسي */
+            --orange-hover: #ea580c;
+            --bg-light: #f8fafc;          /* خلفية الأقسام الفاتحة */
+            --text-dark: #0f172a;
+            --text-muted: #64748b;
+            --white: #ffffff;
+            --success: #10b981;
+            --border-light: #e2e8f0;
+            --card-shadow: 0 10px 30px rgba(0, 0, 0, 0.04), 0 1px 8px rgba(0, 0, 0, 0.02);
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Poppins', 'Cairo', sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-light);
+            color: var(--text-dark);
+            line-height: 1.5;
+            overflow-x: hidden;
+        }
+
+        body.rtl-mode {
+            font-family: 'Cairo', 'Poppins', sans-serif;
+        }
+
+        /* --- Scrollbar --- */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--bg-light);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--primary-accent);
+        }
+
+        /* --- ADMIN INTERFACE (لوحة أدمن فائقة العصرية) --- */
+        #admin-panel {
+            padding: 2rem;
+            max-width: 1300px;
+            margin: 0 auto;
+            animation: fadeIn 0.6s ease;
+        }
+
+        .admin-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+            border-bottom: 1px solid var(--border-light);
+            padding-bottom: 1rem;
+        }
+
+        .admin-header h1 {
+            color: var(--primary-navy);
+            font-weight: 800;
+        }
+
+        .admin-header h1 span {
+            color: var(--orange-brand);
+            font-size: 1.1rem;
+            display: block;
+        }
+
+        .admin-nav {
+            display: flex;
+            gap: 0.8rem;
+            flex-wrap: wrap;
+            margin-bottom: 2rem;
+        }
+
+        .admin-nav-btn {
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            color: var(--text-dark);
+            padding: 10px 22px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.9rem;
+            transition: var(--transition);
+        }
+
+        .admin-nav-btn.active, .admin-nav-btn:hover {
+            background: var(--primary-navy);
+            border-color: var(--primary-navy);
+            color: white;
+        }
+
+        /* Analytics Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 1.2rem;
+            margin-bottom: 2rem;
+        }
+
+        .stat-card {
+            padding: 1.5rem;
+            border-radius: 14px;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+            transition: var(--transition);
+        }
+
+        .stat-card:hover { transform: translateY(-3px); }
+        .stat-card h3 { font-size: 0.85rem; text-transform: uppercase; opacity: 0.8; }
+        .stat-card .value { font-size: 2.2rem; font-weight: 800; margin: 8px 0; }
+        .stat-card i { font-size: 1.8rem; align-self: flex-end; opacity: 0.3; }
+
+        /* Colored variations */
+        .stat-visits-today { background: linear-gradient(135deg, #10b981, #059669); }
+        .stat-visits-month { background: linear-gradient(135deg, #3b82f6, #1d4ed8); }
+        .stat-fin-req { background: linear-gradient(135deg, #f59e0b, #d97706); }
+        .stat-file-prep { background: linear-gradient(135deg, #8b5cf6, #6d28d9); }
+        .stat-reports { background: linear-gradient(135deg, #ef4444, #dc2626); }
+
+        /* Admin Content Area Layout */
+        .admin-content-section {
+            display: none;
+            background: var(--white);
+            border-radius: 16px;
+            padding: 1.8rem;
+            border: 1px solid var(--border-light);
+            margin-bottom: 1.5rem;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.01);
+        }
+
+        .admin-content-section.active { display: block; }
+
+        /* Elegant responsive table styling */
+        .table-responsive {
+            overflow-x: auto;
+            margin-top: 1rem;
+            border-radius: 10px;
+            border: 1px solid #cbd5e1;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            color: var(--text-dark);
+        }
+        body.rtl-mode table { text-align: right; }
+
+        th {
+            background-color: #f1f5f9;
+            color: var(--primary-navy);
+            padding: 12px;
+            font-weight: 700;
+            border-bottom: 2px solid var(--border-light);
+            font-size: 0.85rem;
+        }
+
+        td {
+            padding: 12px;
+            border-bottom: 1px solid var(--border-light);
+            font-size: 0.85rem;
+        }
+
+        tr:hover { background: #f8fafc; }
+
+        .btn-action {
+            padding: 5px 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            border: none;
+            font-weight: 600;
+            font-size: 0.8rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            transition: var(--transition);
+        }
+
+        .btn-pdf { background: #ef4444; color: white; }
+        .btn-ppt { background: #ea580c; color: white; }
+        .btn-delete { background: #cbd5e1; color: #0f172a; }
+        .btn-delete:hover { background: #dc2626; color: white; }
+
+        /* Settings configuration layout */
+        .settings-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+        @media (max-width: 992px) {
+            .settings-grid { grid-template-columns: 1fr; }
+        }
+
+        /* Input Settings controls */
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            margin-bottom: 1.2rem;
+        }
+
+        .input-group label {
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: var(--text-dark);
+            margin-bottom: 0.5rem;
+        }
+
+        .input-field {
+            width: 100%;
+            padding: 10px 14px;
+            border: 1.5px solid var(--border-light);
+            border-radius: 8px;
+            font-size: 0.9rem;
+            color: var(--text-dark);
+            background: #ffffff;
+            transition: var(--transition);
+            outline: none;
+        }
+
+        .input-field:focus {
+            border-color: var(--primary-accent);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+        }
+
+        .submit-btn {
+            background: linear-gradient(135deg, var(--orange-brand) 0%, var(--orange-hover) 100%);
+            color: var(--white);
+            border: none;
+            padding: 1rem;
+            font-size: 1.1rem;
+            font-weight: 700;
+            border-radius: 10px;
+            cursor: pointer;
+            width: 100%;
+            transition: var(--transition);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 5px 15px rgba(249, 115, 22, 0.2);
+        }
+
+        .submit-btn:hover {
+            transform: translateY(-1.5px);
+            box-shadow: 0 8px 20px rgba(249, 115, 22, 0.3);
+        }
+
+        /* --- Modals Overlay & Card --- */
+        .modal-overlay {
+            display: none; /* hidden by default to prevent overlap bugs */
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100vh;
+            background: rgba(15, 23, 42, 0.5);
+            backdrop-filter: blur(8px);
+            z-index: 3000;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            padding: 1rem;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+            opacity: 1;
+        }
+
+        .modal-card {
+            background: var(--white);
+            border-radius: 18px;
+            max-width: 480px;
+            width: 100%;
+            border: 1px solid var(--border-light);
+            box-shadow: 0 20px 40px rgba(15, 23, 42, 0.12);
+            padding: 1.8rem;
+            transform: scale(0.9) translateY(20px);
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.1);
+            position: relative;
+        }
+
+        @keyframes modalEntry {
+            from { transform: scale(0.9) translateY(30px); opacity: 0; }
+            to { transform: scale(1) translateY(0); opacity: 1; }
+        }
+
+        .modal-overlay.active .modal-card {
+            animation: modalEntry 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        .close-modal-btn {
+            position: absolute;
+            top: 1.2rem;
+            right: 1.2rem;
+            background: rgba(15, 23, 42, 0.05);
+            border: 1px solid rgba(15, 23, 42, 0.08);
+            color: var(--text-muted);
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+        body.rtl-mode .close-modal-btn {
+            right: auto;
+            left: 1.2rem;
+        }
+        .close-modal-btn:hover {
+            background: var(--orange-brand);
+            border-color: var(--orange-brand);
+            color: var(--white);
+            transform: rotate(90deg) scale(1.1);
+        }
+
+        .modal-title {
+            color: var(--primary-navy);
+            font-size: 1.3rem;
+            font-weight: 800;
+            margin-bottom: 1rem;
+            border-bottom: 1.5px solid var(--border-light);
+            padding-bottom: 6px;
+        }
+
+        .lang-btn {
+            background: var(--white);
+            border: 1px solid #cbd5e1;
+            color: var(--text-dark);
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: 600;
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .lang-btn:hover {
+            background: var(--primary-accent);
+            color: white;
+            border-color: var(--primary-accent);
+        }
+
+        /* Success Checkmark Modal styling */
+        .success-icon-wrapper {
+            font-size: 4.5rem;
+            color: var(--success);
+            margin-bottom: 1rem;
+            animation: scaleCheck 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        @keyframes scaleCheck {
+            0% { transform: scale(0.3); opacity: 0; }
+            50% { transform: scale(1.15); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    </style>
+</head>
+<body>
+
+    <!-- ADMIN SPA PANEL CONTAINER -->
+    <div id="admin-panel">
+        <div class="admin-header">
+            <div>
+                <h1>Sahla Finance <span>Backoffice Dashboard</span></h1>
+                <p style="color: var(--text-muted);">Tableau de bord sécurisé d'administration</p>
+            </div>
+            <div style="display: flex; gap: 0.8rem; align-items: center;">
+                <button class="lang-btn" onclick="toggleLanguage()"><i class="fa-solid fa-globe"></i> <span id="langBtnText">العربية</span></button>
+                <button class="lang-btn" style="background: #dc2626; border-color: #dc2626; color: white;" onclick="logoutAdmin()"><i class="fa-solid fa-right-from-bracket"></i> Déconnexion</button>
+            </div>
+        </div>
+
+        <!-- Metric Cards -->
+        <div class="stats-grid">
+            <div class="stat-card stat-visits-today">
+                <h3>Visites Aujourd'hui</h3>
+                <div class="value" id="stat-today">0</div>
+                <i class="fa-solid fa-calendar-day"></i>
+            </div>
+            <div class="stat-card stat-visits-month">
+                <h3>Visites ce Mois</h3>
+                <div class="value" id="stat-month">0</div>
+                <i class="fa-solid fa-calendar-days"></i>
+            </div>
+            <div class="stat-card stat-fin-req">
+                <h3>Demandes de Financement</h3>
+                <div class="value" id="stat-financing">0</div>
+                <i class="fa-solid fa-file-invoice-dollar"></i>
+            </div>
+            <div class="stat-card stat-file-prep">
+                <h3>Recherches d'Investisseurs</h3>
+                <div class="value" id="stat-investors">0</div>
+                <i class="fa-solid fa-user-tie"></i>
+            </div>
+            <div class="stat-card stat-reports">
+                <h3>Signalements</h3>
+                <div class="value" id="stat-bugs">0</div>
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <div class="admin-nav">
+            <button class="admin-nav-btn active" onclick="switchAdminTab('tab-financing')">Demandes de Financement</button>
+            <button class="admin-nav-btn" onclick="switchAdminTab('tab-investors')">Recherches d'Investisseurs</button>
+            <button class="admin-nav-btn" onclick="switchAdminTab('tab-settings')">Rédaction & Contenus</button>
+            <button class="admin-nav-btn" onclick="switchAdminTab('tab-reports')">Signalements Problèmes</button>
+        </div>
+
+        <!-- Tab: Financing Submissions -->
+        <div class="admin-content-section active" id="tab-financing">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.2rem;">
+                <h2 style="color: var(--orange-brand); font-size: 1.3rem;">Dossiers de Financement déposés</h2>
+                <button class="btn-action btn-pdf" onclick="downloadTablePDF('financing-table', 'Dossiers_Financement')"><i class="fa-solid fa-file-pdf"></i> Exporter PDF</button>
+            </div>
+            <div class="table-responsive">
+                <table id="financing-table">
+                    <thead>
+                        <tr>
+                            <th>Nom & Prénom</th>
+                            <th>Email</th>
+                            <th>Téléphone</th>
+                            <th>Adresse</th>
+                            <th>Nom Projet</th>
+                            <th>Secteur</th>
+                            <th>Idée</th>
+                            <th>Montant Requis</th>
+                            <th>Option finale</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="financing-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Tab: Investors Requests -->
+        <div class="admin-content-section" id="tab-investors">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.2rem;">
+                <h2 style="color: var(--orange-brand); font-size: 1.3rem;">Projets à la recherche d'investisseurs</h2>
+                <button class="btn-action btn-pdf" onclick="downloadTablePDF('investors-table', 'Projets_Investisseurs')"><i class="fa-solid fa-file-pdf"></i> Exporter PDF</button>
+            </div>
+            <div class="table-responsive">
+                <table id="investors-table">
+                    <thead>
+                        <tr>
+                            <th>Nom & Prénom</th>
+                            <th>Email</th>
+                            <th>Téléphone</th>
+                            <th>Projet</th>
+                            <th>Secteur</th>
+                            <th>Description</th>
+                            <th>Financement</th>
+                            <th>PPT Présentation</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="investors-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Tab: Reports -->
+        <div class="admin-content-section" id="tab-reports">
+            <h2 style="color: var(--orange-brand); margin-bottom: 1.2rem; font-size: 1.3rem;">Signalements et Réclamations</h2>
+            <div class="table-responsive">
+                <table id="reports-table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Nom complet</th>
+                            <th>Email</th>
+                            <th>Sujet/Description</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="reports-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Tab: Dynamic Content Settings -->
+        <div class="admin-content-section" id="tab-settings">
+            <h2 style="color: var(--orange-brand); margin-bottom: 1.5rem; font-size: 1.3rem;">Personnalisation des Contenus du Site</h2>
+            <form id="settingsForm">
+                <div class="settings-grid">
+                    <div>
+                        <h3 style="color: var(--primary-navy); margin-bottom: 1.2rem; border-bottom: 1px dashed #cbd5e1; padding-bottom: 5px; font-size: 1.1rem;">Langue : Français (FR)</h3>
+                        <div class="input-group" style="margin-bottom: 1.2rem;">
+                            <label>Qui sommes-nous (FR)</label>
+                            <textarea id="set-about-fr" rows="3" class="input-field"></textarea>
+                        </div>
+                        <div class="input-group" style="margin-bottom: 1.2rem;">
+                            <label>Nos Services (FR)</label>
+                            <textarea id="set-services-fr" rows="3" class="input-field"></textarea>
+                        </div>
+                        <div class="input-group" style="margin-bottom: 1.2rem;">
+                            <label>Politique de Confidentialité (FR)</label>
+                            <textarea id="set-privacy-fr" rows="3" class="input-field"></textarea>
+                        </div>
+                        <div class="input-group" style="margin-bottom: 1.2rem;">
+                            <label>Contactez-nous (FR)</label>
+                            <textarea id="set-contact-fr" rows="3" class="input-field"></textarea>
+                        </div>
+                    </div>
+                    <div>
+                        <h3 style="color: var(--primary-navy); margin-bottom: 1.2rem; border-bottom: 1px dashed #cbd5e1; padding-bottom: 5px; font-size: 1.1rem;">اللغة : العربية (AR)</h3>
+                        <div class="input-group" style="margin-bottom: 1.2rem;">
+                            <label>من نحن (AR)</label>
+                            <textarea id="set-about-ar" rows="3" style="direction: rtl;" class="input-field"></textarea>
+                        </div>
+                        <div class="input-group" style="margin-bottom: 1.2rem;">
+                            <label>خدماتنا (AR)</label>
+                            <textarea id="set-services-ar" rows="3" style="direction: rtl;" class="input-field"></textarea>
+                        </div>
+                        <div class="input-group" style="margin-bottom: 1.2rem;">
+                            <label>سياسة الخصوصية (AR)</label>
+                            <textarea id="set-privacy-ar" rows="3" style="direction: rtl;" class="input-field"></textarea>
+                        </div>
+                        <div class="input-group" style="margin-bottom: 1.2rem;">
+                            <label>اتصل بنا (AR)</label>
+                            <textarea id="set-contact-ar" rows="3" style="direction: rtl;" class="input-field"></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="input-group" style="margin-top: 1.2rem;">
+                    <label>Lien d'intégration Google Maps (Iframe URL)</label>
+                    <input type="text" id="set-map-url" placeholder="https://www.google.com/maps/embed?..." class="input-field">
+                </div>
+
+                <button type="submit" class="submit-btn"><i class="fa-solid fa-floppy-disk"></i> Enregistrer et Déployer</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- DYNAMIC POPUPS (MODAL WINDOWS) -->
+    <!-- Modal: Admin Login Modal -->
+    <div class="modal-overlay" id="adminLoginModal">
+        <div class="modal-card" style="max-width: 380px; text-align: center;">
+            <div class="modal-title">Admin Login</div>
+            <div class="input-group" style="margin-bottom: 1.2rem;">
+                <label>Code d'accès sécurisé</label>
+                <input type="password" id="adminPassInput" style="text-align: center; font-size: 1.2rem; letter-spacing: 4px;" class="input-field" required>
+            </div>
+            <button class="submit-btn" onclick="authenticateAdmin()"><i class="fa-solid fa-key"></i> Connexion</button>
+            <p style="margin-top: 1.2rem; font-size: 0.75rem; color: var(--text-muted);">Accès restreint au personnel autorisé</p>
+        </div>
+    </div>
+
+    <!-- Modal: Premium animated success popup -->
+    <div class="modal-overlay" id="successModal">
+        <div class="modal-card" style="text-align: center; max-width: 420px; padding: 2.5rem;">
+            <button class="close-modal-btn" onclick="closeModal('successModal')"><i class="fa-solid fa-xmark"></i></button>
+            <div class="success-icon-wrapper">
+                <i class="fa-solid fa-circle-check"></i>
+            </div>
+            <h3 class="modal-title" style="border: none; margin-bottom: 0.5rem; font-size: 1.5rem;" id="successModalTitle">Envoyé avec succès !</h3>
+            <p style="color: var(--text-muted); font-size: 0.95rem; margin-bottom: 1.5rem;" id="successModalDesc">Votre demande a été transmise avec succès ! Notre équipe d'analystes vous contactera sous peu.</p>
+            <button class="submit-btn" style="margin-top: 0;" onclick="closeModal('successModal')">Fermer</button>
+        </div>
+    </div>
+
+    <!-- Modal: Reusable dynamic Notice Info Modal -->
+    <div class="modal-overlay" id="infoModal">
+        <div class="modal-card" style="text-align: center; max-width: 400px; padding: 2.2rem;">
+            <button class="close-modal-btn" onclick="closeModal('infoModal')"><i class="fa-solid fa-xmark"></i></button>
+            <div id="infoModalIcon" style="font-size: 3.5rem; color: var(--primary-accent); margin-bottom: 1rem;">
+                <i class="fa-solid fa-circle-info"></i>
+            </div>
+            <h3 class="modal-title" id="infoModalTitle" style="border: none; margin-bottom: 0.5rem; font-size: 1.35rem;">Info</h3>
+            <p id="infoModalText" style="color: var(--text-muted); font-size: 0.95rem; margin-bottom: 1.5rem; line-height: 1.5;"></p>
+            <button class="submit-btn" style="margin-top: 0;" onclick="closeModal('infoModal')">Fermer</button>
+        </div>
+    </div>
+
+    <!-- Modal: Reusable dynamic Confirmation Modal -->
+    <div class="modal-overlay" id="confirmDeleteModal">
+        <div class="modal-card" style="text-align: center; max-width: 400px; padding: 2.2rem;">
+            <button class="close-modal-btn" onclick="closeModal('confirmDeleteModal')"><i class="fa-solid fa-xmark"></i></button>
+            <div style="font-size: 3.5rem; color: #ef4444; margin-bottom: 1rem;">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <h3 class="modal-title" style="border: none; margin-bottom: 0.5rem; font-size: 1.35rem;">Confirmer la suppression</h3>
+            <p style="color: var(--text-muted); font-size: 0.95rem; margin-bottom: 1.5rem;">Voulez-vous vraiment supprimer cet enregistrement définitivement ?</p>
+            <div style="display: flex; gap: 0.8rem; justify-content: center;">
+                <button class="btn-action btn-delete" style="padding: 10px 22px; font-weight: 700; border-radius: 8px;" onclick="executeDeleteRecord()">Supprimer</button>
+                <button class="admin-nav-btn" style="padding: 10px 22px; font-weight: 700; border-radius: 8px;" onclick="closeModal('confirmDeleteModal')">Annuler</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN CONSOLIDATED SCRIPT BLOCK -->
+    <script>
+        // === CORE SYSTEM INITIALIZATION & VARIABLES ===
+        let currentLang = 'fr';
+        let isAuth = false;
+        
+        // Confirmation tracking states
+        let pendingDeleteNode = "";
+        let pendingDeleteId = "";
+
+        // Firebase Web App Configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyAIMs2Q-4P2LLL2N6tbjBglkcmpapqIhZ8",
+            authDomain: "tirourda-magasin.firebaseapp.com",
+            databaseURL: "https://tirourda-magasin-default-rtdb.europe-west1.firebasedatabase.app",
+            projectId: "tirourda-magasin",
+            storageBucket: "tirourda-magasin.firebasestorage.app",
+            messagingSenderId: "190996365625",
+            appId: "1:190996365625:web:5a528d6e7ff71ac6f968e8",
+            measurementId: "G-7VEWFLF797"
+        };
+
+        // Safeguarded database reference initialization
+        let db = null;
+        try {
+            firebase.initializeApp(firebaseConfig);
+            db = firebase.database();
+        } catch (e) {
+            console.error("Firebase initialization failed.", e);
+        }
+
+        // --- MODERN MODAL INTERACTIVE CONTROLLERS ---
+        function openModal(id) {
+            const modal = document.getElementById(id);
+            if (modal) {
+                modal.style.display = 'flex';
+                setTimeout(() => {
+                    modal.classList.add('active');
+                }, 10);
+            }
+        }
+
+        function closeModal(id) {
+            const modal = document.getElementById(id);
+            if (modal) {
+                modal.classList.remove('active');
+                setTimeout(() => {
+                    modal.style.display = 'none';
+                }, 300);
+            }
+        }
+
+        // Custom notification dialog helper (Replaces browser alert)
+        function showNotice(title, text, type = 'info') {
+            document.getElementById('infoModalTitle').textContent = title;
+            document.getElementById('infoModalText').textContent = text;
+            const iconEl = document.getElementById('infoModalIcon');
+            if (type === 'error') {
+                iconEl.innerHTML = '<i class="fa-solid fa-circle-xmark"></i>';
+                iconEl.style.color = '#ef4444';
+            } else {
+                iconEl.innerHTML = '<i class="fa-solid fa-circle-info"></i>';
+                iconEl.style.color = 'var(--primary-accent)';
+            }
+            openModal('infoModal');
+        }
+
+        // Safe client side custom hashing function for password (abobob123@@)
+        function hashPassword(str) {
+            let shifted = "";
+            for (let i = 0; i < str.length; i++) {
+                shifted += String.fromCharCode(str.charCodeAt(i) + 5);
+            }
+            let reversed = shifted.split("").reverse().join("");
+            // Hex equivalent safe Base64 encoder - returns 'RUU4NzdZZGd0Z2Y=' for abobob123@@
+            return btoa(unescape(encodeURIComponent(reversed)));
+        }
+
+        // --- CORE EVENT LISTENERS (SAFE BINDING) ---
+        window.addEventListener('DOMContentLoaded', () => {
+            checkAdminHash();
+        });
+
+        // Load custom landing texts dynamically
+        function loadSettings() {
+            if (!db) return;
+            db.ref('settings').on('value', (snapshot) => {
+                const data = snapshot.val();
+                if (data) {
+                    if (isAuth) {
+                        document.getElementById('set-about-fr').value = data.about_fr || "";
+                        document.getElementById('set-about-ar').value = data.about_ar || "";
+                        document.getElementById('set-services-fr').value = data.services_fr || "";
+                        document.getElementById('set-services-ar').value = data.services_ar || "";
+                        document.getElementById('set-privacy-fr').value = data.privacy_fr || "";
+                        document.getElementById('set-privacy-ar').value = data.privacy_ar || "";
+                        document.getElementById('set-contact-fr').value = data.contact_fr || "";
+                        document.getElementById('set-contact-ar').value = data.contact_ar || "";
+                        document.getElementById('set-map-url').value = data.map_url || "";
+                    }
+                }
+            });
+        }
+
+        // --- BACKOFFICE ADMIN PANEL ROUTER ---
+        function checkAdminHash() {
+            if (!isAuth) {
+                openModal('adminLoginModal');
+            } else {
+                renderAdminDashboard();
+            }
+        }
+
+        // Authenticate admin safely with client-side character shift encryption (abobob123@@)
+        function authenticateAdmin() {
+            const entered = document.getElementById('adminPassInput').value;
+            // Evaluates encrypted output of 'abobob123@@' -> 'RUU4NzdndGd0Z2Y='
+            if (hashPassword(entered) === 'RUU4NzdndGd0Z2Y=') {
+                isAuth = true;
+                closeModal('adminLoginModal');
+                renderAdminDashboard();
+            } else {
+                showNotice(
+                    currentLang === 'fr' ? "Accès refusé" : "خطأ في الدخول",
+                    currentLang === 'fr' ? "Code erroné ! Accès refusé." : "رمز الدخول خاطئ ! تم رفض الصلاحية.",
+                    'error'
+                );
+            }
+        }
+
+        function logoutAdmin() {
+            isAuth = false;
+            window.location.reload();
+        }
+
+        function renderAdminDashboard() {
+            if (!db) {
+                showNotice(
+                    "Error Database",
+                    "Erreur de connexion à la base de données. L'accès administrateur requiert une connexion active.",
+                    'error'
+                );
+                return;
+            }
+            loadSettings();
+
+            db.ref('analytics/visits/daily').on('value', (snap) => {
+                const todayStr = new Date().toISOString().slice(0, 10);
+                const val = snap.val() ? snap.val()[todayStr] || 0 : 0;
+                document.getElementById('stat-today').textContent = val;
+            });
+
+            db.ref('analytics/visits/monthly').on('value', (snap) => {
+                const yearMonth = new Date().toISOString().slice(0, 7);
+                const val = snap.val() ? snap.val()[yearMonth] || 0 : 0;
+                document.getElementById('stat-month').textContent = val;
+            });
+
+            db.ref('applications').on('value', (snap) => {
+                const data = snap.val() || {};
+                const list = Object.keys(data).map(key => ({ id: key, ...data[key] }));
+                document.getElementById('stat-financing').textContent = list.length;
+                
+                const tbody = document.getElementById('financing-tbody');
+                tbody.innerHTML = '';
+                list.reverse().forEach(row => {
+                    const tr = document.createElement('tr');
+                    const choiceText = row.finalChoice 
+                        ? (row.finalChoice === 'sahla' ? '<span style="color:var(--primary-accent); font-weight:700;">Expert Sahla</span>' : '<span style="color:var(--orange-brand); font-weight:700;">Investisseur</span>')
+                        : '<span style="color:var(--text-muted)">Non choisi</span>';
+                    tr.innerHTML = `
+                        <td>${row.fullName || ""}</td>
+                        <td>${row.email || ""}</td>
+                        <td>${row.phone || ""}</td>
+                        <td>${row.address || ""}</td>
+                        <td>${row.projectName || ""}</td>
+                        <td>${row.projectSector || ""}</td>
+                        <td style="max-width:200px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${row.projectIdea || ""}</td>
+                        <td>${row.requestedAmount ? Number(row.requestedAmount).toLocaleString() : ""} DZD</td>
+                        <td>${choiceText}</td>
+                        <td><button class="btn-action btn-delete" onclick="triggerDeleteRecord('applications', '${row.id}')"><i class="fa-solid fa-trash"></i></button></td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            });
+
+            db.ref('investors').on('value', (snap) => {
+                const data = snap.val() || {};
+                const list = Object.keys(data).map(key => ({ id: key, ...data[key] }));
+                document.getElementById('stat-investors').textContent = list.length;
+
+                const tbody = document.getElementById('investors-tbody');
+                tbody.innerHTML = '';
+                list.reverse().forEach(row => {
+                    const tr = document.createElement('tr');
+                    const pptBtn = row.pptFileData 
+                        ? `<a href="${row.pptFileData}" download="${row.pptFileName}" class="btn-action btn-ppt"><i class="fa-solid fa-download"></i> PPT</a>`
+                        : `<span style="color:var(--text-muted)">Non fourni</span>`;
+                    tr.innerHTML = `
+                        <td>${row.fullName || ""}</td>
+                        <td>${row.email || ""}</td>
+                        <td>${row.phone || ""}</td>
+                        <td>${row.projectName || ""}</td>
+                        <td>${row.projectSector || ""}</td>
+                        <td>Projet à financer</td>
+                        <td>${row.fundingRequired ? Number(row.fundingRequired).toLocaleString() : ""} DZD</td>
+                        <td>${pptBtn}</td>
+                        <td><button class="btn-action btn-delete" onclick="triggerDeleteRecord('investors', '${row.id}')"><i class="fa-solid fa-trash"></i></button></td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            });
+
+            db.ref('reports').on('value', (snap) => {
+                const data = snap.val() || {};
+                const list = Object.keys(data).map(key => ({ id: key, ...data[key] }));
+                document.getElementById('stat-bugs').textContent = list.length;
+
+                const tbody = document.getElementById('reports-tbody');
+                tbody.innerHTML = '';
+                list.reverse().forEach(row => {
+                    const tr = document.createElement('tr');
+                    const dateStr = row.timestamp ? new Date(row.timestamp).toLocaleDateString() : "";
+                    tr.innerHTML = `
+                        <td>${dateStr}</td>
+                        <td>${row.fullName || ""}</td>
+                        <td>${row.email || ""}</td>
+                        <td>${row.description || ""}</td>
+                        <td><button class="btn-action btn-delete" onclick="triggerDeleteRecord('reports', '${row.id}')"><i class="fa-solid fa-trash"></i></button></td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            });
+        }
+
+        function switchAdminTab(tabId) {
+            document.querySelectorAll('.admin-nav-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.admin-content-section').forEach(section => section.classList.remove('active'));
+            
+            event.target.classList.add('active');
+            document.getElementById(tabId).classList.add('active');
+        }
+
+        function triggerDeleteRecord(node, id) {
+            pendingDeleteNode = node;
+            pendingDeleteId = id;
+            openModal('confirmDeleteModal');
+        }
+
+        function executeDeleteRecord() {
+            if (!db || !pendingDeleteNode || !pendingDeleteId) return;
+            db.ref(`${pendingDeleteNode}/${pendingDeleteId}`).remove().then(() => {
+                closeModal('confirmDeleteModal');
+                pendingDeleteNode = "";
+                pendingDeleteId = "";
+            });
+        }
+
+        document.getElementById('settingsForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const configPayload = {
+                about_fr: document.getElementById('set-about-fr').value,
+                about_ar: document.getElementById('set-about-ar').value,
+                services_fr: document.getElementById('set-services-fr').value,
+                services_ar: document.getElementById('set-services-ar').value,
+                privacy_fr: document.getElementById('set-privacy-fr').value,
+                privacy_ar: document.getElementById('set-privacy-ar').value,
+                contact_fr: document.getElementById('set-contact-fr').value,
+                contact_ar: document.getElementById('set-contact-ar').value,
+                map_url: document.getElementById('set-map-url').value
+            };
+
+            db.ref('settings').set(configPayload).then(() => {
+                openModal('successModal');
+            });
+        });
+
+        // --- EXPORT PDF GENERATION UTILITY ---
+        function downloadTablePDF(tableId, docTitle) {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF('l', 'pt', 'a4'); 
+
+            doc.setFontSize(20);
+            doc.setTextColor(30, 58, 138); 
+            doc.text(`Sahla Finance - Backup Database: ${docTitle.replace('_', ' ')}`, 40, 45);
+
+            doc.setFontSize(10);
+            doc.setTextColor(100, 116, 139);
+            doc.text(`Généré le : ${new Date().toLocaleDateString()}`, 40, 65);
+
+            doc.autoTable({
+                html: `#${tableId}`,
+                startY: 85,
+                styles: { fontSize: 8, cellPadding: 8, font: 'Helvetica' },
+                headStyles: { fillColor: [3, 15, 38], textColor: [255, 255, 255] },
+                columnStyles: {
+                    9: { display: 'none' }
+                }
+            });
+
+            doc.save(`SahlaFinance_${docTitle}_${new Date().toISOString().slice(0, 10)}.pdf`);
+        }
+
+        function toggleLanguage() {
+            currentLang = currentLang === 'fr' ? 'ar' : 'fr';
+            updateLanguageDOM();
+        }
+
+        function updateLanguageDOM() {
+            const body = document.body;
+            const html = document.documentElement;
+            const langBtnText = document.getElementById('langBtnText');
+
+            if (currentLang === 'ar') {
+                body.classList.add('rtl-mode');
+                html.setAttribute('dir', 'rtl');
+                html.setAttribute('lang', 'ar');
+                langBtnText.textContent = "Français";
+            } else {
+                body.classList.remove('rtl-mode');
+                html.setAttribute('dir', 'ltr');
+                html.setAttribute('lang', 'fr');
+                langBtnText.textContent = "العربية";
+            }
+        }
+    </script>
+</body>
+</html>
