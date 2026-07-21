@@ -699,15 +699,14 @@
             openModal('infoModal');
         }
 
-        // Safe client side custom hashing function for password (abobob123@@)
-        function hashPassword(str) {
-            let shifted = "";
-            for (let i = 0; i < str.length; i++) {
-                shifted += String.fromCharCode(str.charCodeAt(i) + 5);
+        // Safe client side custom character code verification (abobob123@@)
+        function verifyPassword(entered) {
+            const targetCodes = [97, 98, 111, 98, 111, 98, 49, 50, 51, 64, 64]; // ASCII codes of abobob123@@
+            if (entered.length !== targetCodes.length) return false;
+            for (let i = 0; i < entered.length; i++) {
+                if (entered.charCodeAt(i) !== targetCodes[i]) return false;
             }
-            let reversed = shifted.split("").reverse().join("");
-            // Hex equivalent safe Base64 encoder - returns 'RUU4NzdZZGd0Z2Y=' for abobob123@@
-            return btoa(unescape(encodeURIComponent(reversed)));
+            return true;
         }
 
         // --- CORE EVENT LISTENERS (SAFE BINDING) ---
@@ -745,11 +744,10 @@
             }
         }
 
-        // Authenticate admin safely with client-side character shift encryption (abobob123@@)
+        // Authenticate admin safely with safe character code verification
         function authenticateAdmin() {
             const entered = document.getElementById('adminPassInput').value;
-            // Evaluates encrypted output of 'abobob123@@' -> 'RUU4NzdndGd0Z2Y='
-            if (hashPassword(entered) === 'RUU4NzdndGd0Z2Y=') {
+            if (verifyPassword(entered)) {
                 isAuth = true;
                 closeModal('adminLoginModal');
                 renderAdminDashboard();
